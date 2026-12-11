@@ -314,8 +314,9 @@ caption { text-align: left; margin-bottom: 5px; color: var(--muted); }
   border-radius: 7px; background: var(--soft); color: var(--accent); font-size: 12px; text-decoration: none;
 }
 .message-image { max-width: 100%; max-height: 480px; object-fit: contain; border-radius: 9px; vertical-align: middle; }
-.feedback-note, .feedback-error { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+.feedback-note, .feedback-error, .feedback-success { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
 .feedback-error { color: var(--danger); }
+.feedback-success { color: var(--good); }
 .ui-problem, .ui-pending {
   padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
   color: var(--muted); background: var(--soft); font-size: 12px;
@@ -560,6 +561,8 @@ caption { text-align: left; margin-bottom: 5px; color: var(--muted); }
 .preferences-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .demo-config { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); padding: 9px; border-radius: 9px; margin-bottom: 5px; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: 7px; padding: 10px 15px; border-top: 1px solid var(--line); }
+.test-button { margin-right: auto; }
+.test-button:disabled { opacity: .55; }
 .small-dialog { width: min(calc(100% - 26px), 400px); }
 .small-dialog-body { padding: 15px; color: var(--body); overflow-wrap: anywhere; }
 

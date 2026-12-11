@@ -214,7 +214,7 @@ export async function* providerDeltas(
   throw new ChatError("interrupted");
 }
 
-function statusError(status: number): ChatError {
+export function statusError(status: number): ChatError {
   if (status === 401 || status === 403) return new ChatError("auth");
   if (status === 429) return new ChatError("rate");
   if (status >= 400 && status < 500) return new ChatError("config");

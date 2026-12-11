@@ -45,7 +45,12 @@ export function resolveBase(config: ModelConfig, trustedOllama = process.env.PRI
 
 export interface Upstream {
   base: string;
-  request: (url: string, options: { headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<Response>;
+  request: (url: string, options: {
+    headers: Record<string, string>;
+    body?: string;
+    method?: "GET" | "POST";
+    signal: AbortSignal;
+  }) => Promise<Response>;
   close: () => Promise<void>;
 }
 
@@ -90,8 +95,9 @@ export async function createUpstream(config: ModelConfig, signal: AbortSignal): 
     base: url.href.replace(/\/$/, ""),
     async request(target, options) {
       if (new URL(target).origin !== url.origin) throw new ChatError("endpoint");
+      const { method = "POST", ...rest } = options;
       // Both runtimes implement the same Fetch response and Web Streams contracts.
-      return await undiciFetch(target, { ...options, method: "POST", redirect: "error", dispatcher }) as unknown as Response;
+      return await undiciFetch(target, { ...rest, method, redirect: "error", dispatcher }) as unknown as Response;
     },
     async close() { await dispatcher.destroy(); },
   };

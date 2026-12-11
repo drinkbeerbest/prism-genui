@@ -6,6 +6,18 @@ import {
   configuredProfile, modelConfigSchema, providerIds, providers, type Preferences, type Profile, type ProviderId,
 } from "@/lib/chat/config";
 
+const probeMessages: Record<string, string> = {
+  request: "请求格式不正确。",
+  config: "配置不完整或地址不合法。",
+  endpoint: "地址被拒绝：公网模型需 HTTPS 与 443 端口，且不能是私网地址或重定向。",
+  auth: "认证失败：API Key 无效或没有权限。",
+  rate: "上游限流，请稍后再试。",
+  upstream: "上游服务返回错误。",
+  interrupted: "连接超时或已中断。",
+  limit: "请求超出限制。",
+  blocked: "请求被拒绝。",
+};
+
 export function Dialog({ title, children, onClose, className = "" }: {
   title: string; children: ReactNode; onClose: () => void; className?: string;
 }) {
@@ -36,6 +48,8 @@ export function SettingsDialog({ initial, preferences, keys, onSave, onClose }: 
   const [context, setContext] = useState(preferences.context);
   const [theme, setTheme] = useState(preferences.theme);
   const [error, setError] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [probe, setProbe] = useState<{ ok: boolean; message: string } | null>(null);
   const metadata = providers[provider];
 
   function select(next: ProviderId) {
@@ -44,20 +58,51 @@ export function SettingsDialog({ initial, preferences, keys, onSave, onClose }: 
     setApiKey(keys[next] ?? "");
     setVisible(false);
     setError("");
+    setProbe(null);
   }
 
-  function save() {
+  function validated() {
     const result = modelConfigSchema.safeParse({ provider, ...profile, apiKey });
-    if (!result.success) { setError("请填写有效的模型名称、Base URL 和所需的 API Key。"); return; }
+    if (!result.success) { setError("请填写有效的模型名称、Base URL 和所需的 API Key。"); return null; }
     if (provider !== "demo") {
       try {
         const url = new URL(profile.baseUrl);
         if (!["http:", "https:"].includes(url.protocol) || (url.protocol === "http:" && provider !== "ollama") ||
             url.username || url.password || url.hash || url.search) throw new Error("url");
-      } catch { setError("请输入有效的模型服务地址。公网模型须使用 HTTPS，地址中请勿包含凭据或查询参数。"); return; }
+      } catch { setError("请输入有效的模型服务地址。公网模型须使用 HTTPS，地址中请勿包含凭据或查询参数。"); return null; }
     }
-    const { apiKey: key = "", provider: id, ...saved } = result.data;
+    setError("");
+    return result.data;
+  }
+
+  function save() {
+    const config = validated();
+    if (!config) return;
+    const { apiKey: key = "", provider: id, ...saved } = config;
     onSave(id, saved, key, context, theme);
+  }
+
+  async function test() {
+    const config = validated();
+    if (!config) return;
+    setTesting(true);
+    setProbe(null);
+    try {
+      const response = await fetch("/api/probe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config }),
+      });
+      const result = await response.json().catch(() => null) as
+        { ok: true; note?: string } | { ok: false; code: string } | null;
+      if (!result) setProbe({ ok: false, message: "无法读取服务端响应。" });
+      else if (result.ok) setProbe({ ok: true, message: result.note === "no-model-list"
+        ? "地址可达，但该端点未提供模型列表接口，无法校验 Key。"
+        : "连接成功，地址与 API Key 可用。" });
+      else setProbe({ ok: false, message: probeMessages[result.code] ?? "连接失败，请检查配置。" });
+    } catch {
+      setProbe({ ok: false, message: "网络错误，无法连接 Prism 服务端。" });
+    } finally { setTesting(false); }
   }
 
   return <Dialog title="模型与偏好设置" onClose={onClose} className="settings-dialog">
@@ -78,12 +123,12 @@ export function SettingsDialog({ initial, preferences, keys, onSave, onClose }: 
           {provider === "demo" ? <div className="demo-config"><div className="dialog-icon"><Plus size={19} /></div>
             <div><strong>Prism Demo</strong><p>使用内置演示体验生成式组件，无需 API Key。</p></div></div> : <>
             <label>模型名称<input required autoComplete="off" value={profile.model} placeholder={metadata.model || "你的模型 ID"}
-              onChange={(event) => setProfile({ ...profile, model: event.currentTarget.value })} /></label>
+              onChange={(event) => { setProfile({ ...profile, model: event.currentTarget.value }); setProbe(null); }} /></label>
             <label>Base URL<input required type="url" autoComplete="off" value={profile.baseUrl} placeholder={metadata.base || "https://your-endpoint.com/v1"}
-              onChange={(event) => setProfile({ ...profile, baseUrl: event.currentTarget.value })} /></label>
+              onChange={(event) => { setProfile({ ...profile, baseUrl: event.currentTarget.value }); setProbe(null); }} /></label>
             {provider !== "ollama" && <label>API Key{provider === "compatible" ? "（可选）" : ""}
               <div className="secret-field"><input autoComplete="off" spellCheck={false} type={visible ? "text" : "password"} value={apiKey}
-                onChange={(event) => setApiKey(event.currentTarget.value)} placeholder="输入你的 API Key" />
+                onChange={(event) => { setApiKey(event.currentTarget.value); setProbe(null); }} placeholder="输入你的 API Key" />
                 <button type="button" className="icon-button" aria-label={visible ? "隐藏 API Key" : "显示 API Key"}
                   onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
@@ -112,9 +157,13 @@ export function SettingsDialog({ initial, preferences, keys, onSave, onClose }: 
           </p>}
           {provider === "ollama" && <p className="privacy-note">本地地址相对于 Prism 服务端。自部署时可指定 PRISM_OLLAMA_URL。</p>}
           {error && <p role="alert" className="feedback-error">{error}</p>}
+          {probe && <p role="status" className={probe.ok ? "feedback-success" : "feedback-error"}>{probe.message}</p>}
         </div>
       </div>
-      <footer className="dialog-footer"><button type="button" className="secondary-button" onClick={onClose}>取消</button>
+      <footer className="dialog-footer">
+        {provider !== "demo" && <button type="button" className="secondary-button test-button" onClick={test} disabled={testing}>
+          {testing ? "测试中…" : "测试连接"}</button>}
+        <button type="button" className="secondary-button" onClick={onClose}>取消</button>
         <button type="submit" className="primary-button"><Check size={16} />保存设置</button></footer>
     </form>
   </Dialog>;
