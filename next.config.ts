@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  output: process.env.PRISM_BUILD_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
   experimental: { useTypeScriptCli: false },
   async headers() {

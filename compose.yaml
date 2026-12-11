@@ -1,0 +1,12 @@
+name: prism
+services:
+  prism:
+    build: .
+    image: prism-genui:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${PRISM_BIND_ADDRESS:-127.0.0.1}:${PRISM_HOST_PORT:-3000}:3000"
+    environment:
+      PRISM_OLLAMA_URL: "${PRISM_OLLAMA_URL:-}"
+      PRISM_PROXY_HOSTS: "${PRISM_PROXY_HOSTS:-}"

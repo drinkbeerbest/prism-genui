@@ -1,5 +1,34 @@
 # 部署指南
 
+## Docker Compose
+
+准备 Docker 和 Compose 子命令。下载或克隆仓库后，在项目根目录启动。
+
+```sh
+docker compose up -d --build
+```
+
+首次构建会从 Docker Hub 和 npm 仓库获取镜像和依赖。后续启动可复用本地镜像。在浏览器打开 [http://localhost:3000](http://localhost:3000) 即可使用 Prism Demo。API Key 在界面中填写，会话和设置保存在浏览器，容器无需挂载数据库或聊天目录。
+
+镜像分为构建和运行两个阶段。运行阶段以普通用户启动 Next.js 独立产物，并用 HTTP 健康检查确认应用可访问。
+
+| 操作 | 命令 |
+| --- | --- |
+| 查看服务状态 | `docker compose ps` |
+| 查看日志 | `docker compose logs -f prism` |
+| 使用 3001 端口 | `PRISM_HOST_PORT=3001 docker compose up -d` |
+| 更新 | 获取新源码后执行 `docker compose up -d --build` |
+| 停止 | `docker compose down` |
+
+默认绑定到 `127.0.0.1`，适用于本机使用或由同机反向代理提供访问。部署到其他地址时，可以设置 `PRISM_BIND_ADDRESS`。Windows、macOS 和 Linux 都可以在项目目录的 `.env` 文件中设置端口和地址，再运行 `docker compose up -d`。对外访问的 TLS、流式转发和访问控制见下文。
+
+若出站代理要求为 npm 仓库添加自有 CA，可在构建时通过 BuildKit 挂载 PEM 文件。证书只用于安装步骤。
+
+```sh
+docker build --secret id=npm_ca,src=/path/to/proxy-ca.pem -t prism-genui:local .
+docker compose up -d --no-build
+```
+
 ## 本地开发
 
 使用 Node.js 24 LTS 和支持 IndexedDB 的现代浏览器。Node.js 22.19 及以上的 22.x 也受运行时依赖支持。
@@ -19,7 +48,9 @@ npm run build
 npm run start -- --hostname 0.0.0.0 --port 3000
 ```
 
-启动生产服务器后，在网关配置 TLS。确保服务端可以访问选定的 HTTPS 模型服务。使用支持响应流的反向代理或 PaaS，关闭 `/api/chat` 的响应缓冲，允许 8 MB 的 JSON 请求并将上游读取超时设在 90 秒以上。在应用进程外做公共部署所需的访问控制和请求限流。Prism 本身不会创建用户账户。
+## 反向代理
+
+Docker 和 Node.js 部署都可通过下述方式对外提供服务。在网关配置 TLS。确保服务端可以访问选定的 HTTPS 模型服务。关闭 `/api/chat` 的响应缓冲，允许 8 MB 的 JSON 请求并将上游读取超时设在 90 秒以上。公共实例的访问控制和请求限流可在网关配置。
 
 例如，Nginx 可以将以下配置放入现有 HTTPS server 区块中。
 
@@ -53,6 +84,8 @@ PRISM_OLLAMA_URL=http://ollama:11434 npm run start -- --hostname 0.0.0.0 --port 
 ```
 
 管理员仅应将可信 Ollama 服务配置为私网例外。若实例连接了私有模型，应限制可以访问 Prism 的人员。
+
+在 Docker 中，`127.0.0.1` 指 Prism 容器。Ollama 可以运行在同一 Docker 网络的另一容器中，Prism 通过它的服务名访问。将双方加入同一网络，将 `PRISM_OLLAMA_URL` 设为该服务地址，例如 `http://ollama:11434`，然后在 Prism 的 Ollama 设置中使用相同地址。若 Ollama 已运行在宿主机，使用容器能访问的宿主机地址。在 Docker Desktop 中通常是 `http://host.docker.internal:11434`，并确保 Ollama 监听容器可访问的接口。
 
 ## 发布前验证
 

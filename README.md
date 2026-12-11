@@ -4,11 +4,10 @@ Prism 是一个开源的多模型 AI 对话工作台。模型可以在 Markdown 
 
 ## 快速开始
 
-需要 Node.js 22.19 或更高版本，推荐 Node.js 24 LTS。
+有 Docker Compose 的用户可以下载仓库源码，在项目目录执行以下命令。Node.js 和应用依赖会在镜像构建时自动准备。
 
 ```sh
-npm ci
-npm run dev -- --hostname 127.0.0.1
+docker compose up -d --build
 ```
 
 在浏览器访问 [http://localhost:3000](http://localhost:3000)。首次进入时会打开梯度下降演示。移动端可以从左上角打开示例和历史。
@@ -16,6 +15,17 @@ npm run dev -- --hostname 127.0.0.1
 - 在「模型与偏好设置」选择服务商，填写模型名称、Base URL 和所需的 API Key，再保存设置。右上角可以切换已配置的服务商。
 - 想按需流式生成演示，可保持 **Prism Demo** 选中，新建对话并发送「用交互式演示解释梯度下降」。演示模式提供有限的预设回复。
 - 点击「导出」可下载当前对话的 JSON，其中包含消息和附带的文件。可通过侧栏重命名、搜索和删除浏览器中的对话。
+
+端口配置、升级和 Ollama 接入见[部署指南](docs/deployment.md)。
+
+### 本地开发
+
+直接运行源码需要 Node.js 22.19 或更高版本，推荐 Node.js 24 LTS。
+
+```sh
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
 
 ## 模型接入
 

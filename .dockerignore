@@ -1,0 +1,13 @@
+.git
+.github
+.next
+node_modules
+next-env.d.ts
+**/.env*
+**/.npmrc
+**/*.tsbuildinfo
+test-results
+playwright-report
+coverage
+npm-debug.log*
+.DS_Store
