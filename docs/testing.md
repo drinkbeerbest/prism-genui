@@ -1,14 +1,14 @@
 # 验收测试报告
 
-执行日期为 2026-12-11。环境为 Linux、Node.js 24.22.3、Chromium 156 与 Next.js 生产构建。
+执行日期为 2026-12-12。环境为 Linux、Node.js 24.22.3、Chromium 156 与 Next.js 生产构建。
 
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过 |
 | `npm run lint` | 通过 |
 | `npm run build` | 通过 |
-| `npm test` | 29 项通过 |
-| `npm run test:e2e` | 11 项通过 |
+| `npm test` | 31 项通过 |
+| `npm run test:e2e` | 12 项通过 |
 | `npm audit --omit=dev` | 检测到 0 项生产依赖漏洞 |
 
 ## 场景结果
@@ -24,18 +24,21 @@
 | 非法与不完整输出 | 浏览器可读到失败块前后的正文，解析器可恢复缺少闭围栏的合法 JSON，并拒绝过深文档和未知版本。 |
 | 请求失败与流中断 | 错误提示和重试可用，流中断保留已接收的正文，用户可主动停止生成。 |
 | 工作区与隐私 | 验证对话刷新恢复、重命名、导出、附件下载、Key 刷新清空、手机导航与深色主题。 |
+| 首次接入 API | 验证未配置时保留草稿并开启模型设置，测试连接通过模型列表检查上游，保存后可发送草稿。 |
 
 ## 实测范围
 
-浏览器验收使用 Prism Demo 和生产 Route。接口测试使用模拟的 OpenAI、DeepSeek、Kimi、兼容 API、Claude、Gemini 与 Ollama 响应，覆盖 SSE、NDJSON、结构化工具参数、附件与降级。还检查了外部地址限制、上下文限制及跨数据块的凭据替换。
+浏览器回归测试通过独立的 Ollama 模拟上游调用生产接口。接口测试使用模拟的 OpenAI、DeepSeek、Kimi、兼容 API、Claude、Gemini 与 Ollama 响应，覆盖 SSE、NDJSON、结构化工具参数、附件与降级。还检查了外部地址限制、上下文限制、跨数据块的凭据替换和旧模拟配置迁移。
 
-Cloud 预览对 OpenAI 端点进行了一次无凭据连通性检查，应用收到了预期的认证错误。环境没有真实模型 API Key，尚未验证各提供商的认证后回答质量、账户额度、实际请求开销或特定模型的原生工具与多模态能力。
+真实接口验证使用 Ollama 0.40.22 和本地 Qwen 模型。浏览器连接到 `qwen3:1.7b` 后，普通概念问题收到流式中文回复。请求跟踪一项待办时，模型生成了可勾选控件，点击后状态随之变化。另一条多项待办回复包含不符合协议的描述，页面显示了校验提示并保留正文。
+
+OpenAI 的公共端点返回了预期的认证错误。云端付费接口的认证后回复、额度和多模态能力需要对应服务商的有效凭据才能实测。
 
 ## Docker 验收
 
 在 Linux Docker Engine 29.9.2、Docker Compose 2.40.3 环境中完成镜像构建和启动。镜像使用 Node.js 24.24.0。Compose 健康检查通过，容器以普通用户运行，并通过映射的本机端口接受浏览器请求。
 
-对运行中的容器执行了全部 11 项 Chromium 验收测试。还使用容器内的模拟 Ollama 服务验证了模型请求转发和 NDJSON 流式回复。构建环境的代理 CA 通过 BuildKit 临时挂载，仅在 npm 安装步骤使用。
+首次容器部署时执行了当时的 11 项 Chromium 验收测试，并使用容器内的模拟 Ollama 服务验证了模型请求转发和 NDJSON 流式回复。API 版复测了镜像构建、健康检查、首次配置页面和已退役的模拟请求被拒绝的行为。构建环境的代理 CA 通过 BuildKit 临时挂载，仅在 npm 安装步骤使用。
 
 ## 复现
 
@@ -49,4 +52,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-浏览器测试会在 3100 端口启动生产服务。可以用 `PRISM_TEST_URL` 复用验证过的服务，并用 `PRISM_BROWSER_EXECUTABLE` 指定已安装的 Chromium。
+浏览器测试会在 3100 端口启动生产服务，并将其连接到本机 31143 端口上的测试夹具。使用 `PRISM_TEST_URL` 复用已启动的服务时，将其 `PRISM_OLLAMA_URL` 设置为 `http://127.0.0.1:31143`。也可通过 `PRISM_BROWSER_EXECUTABLE` 指定已安装的 Chromium。

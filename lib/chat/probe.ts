@@ -32,7 +32,6 @@ function listHeaders(config: ModelConfig) {
 
 // 用一次只读的模型列表请求检查地址、密钥与出网链路，不消耗生成额度。
 export async function probeModel(config: ModelConfig, signal: AbortSignal): Promise<ProbeResult> {
-  if (config.provider === "demo") return { ok: true };
   const upstream = await createUpstream(config, signal);
   try {
     const response = await upstream.request(listUrl(config.provider, upstream.base), {

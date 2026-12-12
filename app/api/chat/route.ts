@@ -1,32 +1,11 @@
 import { createRedactor, streamModel } from "@/lib/chat/adapters";
-import { streamDemo } from "@/lib/chat/demo";
 import { createUpstream } from "@/lib/chat/endpoints";
 import {
   ChatError, MAX_ANSWER_CHARS, MAX_REQUEST_BYTES, chatRequestSchema, type StreamEvent,
 } from "@/lib/chat/messages";
+import { readRequestJson } from "@/lib/chat/request-json";
 
 export const runtime = "nodejs";
-
-async function requestJson(request: Request): Promise<unknown> {
-  const reader = request.body?.getReader();
-  if (!reader) throw new ChatError("request");
-  let size = 0;
-  const decoder = new TextDecoder();
-  let json = "";
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_REQUEST_BYTES) {
-        await reader.cancel();
-        throw new ChatError("limit");
-      }
-      json += decoder.decode(value, { stream: true });
-    }
-    return JSON.parse(json + decoder.decode());
-  } finally { reader.releaseLock(); }
-}
 
 const headers = {
   "Content-Type": "application/x-ndjson; charset=utf-8",
@@ -43,11 +22,7 @@ export async function POST(request: Request) {
       (site && site !== "same-origin" && site !== "none")) {
     return new Response(encode({ type: "error", code: "request" }), { headers, status: 400 });
   }
-  if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) {
-    return new Response(encode({ type: "error", code: "limit" }), { headers, status: 413 });
-  }
-
-  const input = await requestJson(request).catch((error: unknown) => error);
+  const input = await readRequestJson(request, MAX_REQUEST_BYTES).catch((error: unknown) => error);
   if (input instanceof ChatError && input.code === "limit") {
     return new Response(encode({ type: "error", code: "limit" }), { headers, status: 413 });
   }
@@ -72,10 +47,8 @@ export async function POST(request: Request) {
         emit({ type: "delta", text });
       };
       try {
-        if (config.provider !== "demo") upstream = await createUpstream(config, signal);
-        const events = upstream ? streamModel(parsed.data, upstream, signal) :
-          streamDemo(parsed.data.messages.at(-1)?.content ?? "", signal);
-        for await (const event of events) {
+        upstream = await createUpstream(config, signal);
+        for await (const event of streamModel(parsed.data, upstream, signal)) {
           if (event.type === "delta") sendText(redact(event.text));
           else {
             if (event.type === "done") {

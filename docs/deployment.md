@@ -8,7 +8,7 @@
 docker compose up -d --build
 ```
 
-首次构建会从 Docker Hub 和 npm 仓库获取镜像和依赖。后续启动可复用本地镜像。在浏览器打开 [http://localhost:3000](http://localhost:3000) 即可使用 Prism Demo。API Key 在界面中填写，会话和设置保存在浏览器，容器无需挂载数据库或聊天目录。
+首次构建会从 Docker Hub 和 npm 仓库获取镜像和依赖。后续启动可复用本地镜像。在浏览器打开 [http://localhost:3000](http://localhost:3000)，点击「配置模型 API」，填写云端服务商的凭据或 Ollama 的服务地址，测试连接后保存。会话和设置保存在浏览器，容器无需挂载数据库或聊天目录。
 
 镜像分为构建和运行两个阶段。运行阶段以普通用户启动 Next.js 独立产物，并用 HTTP 健康检查确认应用可访问。
 
@@ -38,7 +38,7 @@ npm ci
 npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-访问 [http://localhost:3000](http://localhost:3000)。Prism Demo 不依赖模型服务。接入真实模型时，在设置中输入自己的 Key。
+访问 [http://localhost:3000](http://localhost:3000)，在设置中接入自己的模型 API。
 
 ## Node.js 生产部署
 
@@ -89,4 +89,4 @@ PRISM_OLLAMA_URL=http://ollama:11434 npm run start -- --hostname 0.0.0.0 --port 
 
 ## 发布前验证
 
-运行 `npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 和 `npm run test:e2e`。先打开公开的演示页验证流式交互，再用有权限的模型账号确认具体模型名和媒体能力。任务临时预览与长期生产部署分开管理。
+运行 `npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 和 `npm run test:e2e`。再在部署实例上配置所用模型，通过「测试连接」检查真实服务响应，并确认所用模型支持需要的媒体类型。

@@ -1,6 +1,5 @@
 import { fenceDocument } from "@/lib/genui/parse";
 import type { Expression, Operator, UIDocument } from "@/lib/genui/schema";
-import { ChatError, type StreamEvent } from "./messages";
 
 const ref = (key: string): Expression => ({ ref: key });
 const op = (operator: Operator, ...args: Expression[]): Expression => ({ op: operator, args });
@@ -131,35 +130,4 @@ const introductions: Record<ExampleId, string> = {
 
 export function exampleReply(id: ExampleId) {
   return introductions[id] + fenceDocument(documents[id]);
-}
-
-export function demoReply(prompt: string) {
-  const lower = prompt.toLowerCase();
-  if (/非法|不完整|invalid.genui/i.test(prompt)) {
-    return "可阅读的前文保留在这里。\n\n```genui\n{\"version\":\"1.0\",\"root\":{\"type\":\"script\"}}\n```\n\n即使组件校验失败，后续内容也能继续显示。";
-  }
-  if (/梯度|gradient/i.test(prompt)) return exampleReply("gradient");
-  if (/对比|比较|compare|model comparison/i.test(prompt)) return exampleReply("models");
-  if (/transformer|编码器|decoder/i.test(prompt)) return exampleReply("transformer");
-  if (/复利|compound/i.test(prompt)) return exampleReply("compound");
-  if (/学习计划|清单|study plan|checklist/i.test(prompt)) return exampleReply("plan");
-  if (/过拟合|overfitting/.test(lower)) {
-    return "**过拟合**是模型过度适应训练数据中的细节和噪声，以至于在新数据上表现变差。\n\n例如，模型可能记住了训练题的答案，却没有学会解题方法。验证集、正则化和更多有代表性的数据都能帮助识别或缓解过拟合。";
-  }
-  return "你正在使用 **Prism Demo**。可以打开左侧示例体验交互组件，或在模型设置里接入你自己的模型进行自由对话。";
-}
-
-export async function* streamDemo(prompt: string, signal: AbortSignal): AsyncGenerator<StreamEvent> {
-  if (/模拟请求失败|mock api failure/i.test(prompt)) throw new ChatError("upstream");
-  if (/模拟流式中断|mock stream interrupt/i.test(prompt)) {
-    yield { type: "delta", text: "流中断前收到的内容。\n\n" };
-    throw new ChatError("interrupted");
-  }
-  const content = demoReply(prompt);
-  for (const chunk of content.match(/[\s\S]{1,105}/gu) ?? []) {
-    signal.throwIfAborted();
-    await new Promise<void>((resolve) => setTimeout(resolve, 24));
-    yield { type: "delta", text: chunk };
-  }
-  yield { type: "done" };
 }

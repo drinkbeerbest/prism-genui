@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import {
-  ArrowDown, ArrowDownToLine, ArrowRight, ChevronRight, Ellipsis, FlaskConical, Layers3, Menu,
+  ArrowDown, ArrowDownToLine, ChevronRight, Ellipsis, FlaskConical, KeyRound, Layers3, Menu,
   MessageCircle, Moon, PanelLeftClose, Pencil, Plus, Search, Settings2, Sparkles, Sun, Trash2, X,
 } from "lucide-react";
 import { configuredProfile, type ProviderId } from "@/lib/chat/config";
-import { examples } from "@/lib/chat/demo";
+import { examples } from "@/lib/chat/examples";
 import { downloadBlob } from "@/lib/chat/files";
 import type { Conversation } from "@/lib/chat/messages";
 import { panelIcons, PrismGlyph } from "./brand";
@@ -81,18 +81,7 @@ function Sidebar({ active, conversations, opened, dark, ready, searchRef, onSele
         {filter ? <button type="button" className="clear-search" onClick={() => setFilter("")} aria-label="清除搜索"><X size={14} /></button> :
           <kbd title="Ctrl 或 Command + K">⌘ K</kbd>}
       </label>
-      <nav className="sidebar-section" aria-label="体验示例">
-        <h2>体验示例</h2>
-        {visibleExamples.map((example) => {
-          const Icon = panelIcons[example.icon];
-          const id = EXAMPLE_PREFIX + example.id;
-          return <button type="button" className={`nav-item ${active === id ? "nav-active" : ""}`} aria-current={active === id ? "page" : undefined}
-            onClick={() => onSelect(id)} key={id}>
-            <Icon size={17} strokeWidth={1.85} /><span>{example.title}</span>{active === id && <ChevronRight className="nav-chevron" size={15} />}
-          </button>;
-        })}
-      </nav>
-      <nav className="sidebar-section history-section" aria-label="对话历史">
+      <nav className="sidebar-section" aria-label="对话历史">
         <h2>对话历史</h2>
         {ready && !visible.length && <p className="history-empty">{needle ? "没有匹配的对话" : "暂无历史对话"}</p>}
         {visible.map((chat) => <div className={`history-row ${active === chat.id ? "nav-active" : ""}`} key={chat.id}>
@@ -108,6 +97,17 @@ function Sidebar({ active, conversations, opened, dark, ready, searchRef, onSele
           </div>
         </div>)}
       </nav>
+      <nav className="sidebar-section examples-section" aria-label="组件示例">
+        <h2>组件示例</h2>
+        {visibleExamples.map((example) => {
+          const Icon = panelIcons[example.icon];
+          const id = EXAMPLE_PREFIX + example.id;
+          return <button type="button" className={`nav-item ${active === id ? "nav-active" : ""}`} aria-current={active === id ? "page" : undefined}
+            onClick={() => onSelect(id)} key={id}>
+            <Icon size={17} strokeWidth={1.85} /><span>{example.title}</span>{active === id && <ChevronRight className="nav-chevron" size={15} />}
+          </button>;
+        })}
+      </nav>
     </div>
 
     <footer className="sidebar-footer">
@@ -118,20 +118,19 @@ function Sidebar({ active, conversations, opened, dark, ready, searchRef, onSele
   </aside>;
 }
 
-function EmptyChat({ onSelect }: { onSelect: (id: string) => void }) {
+function EmptyChat({ configured, ready, onConnect }: { configured: boolean; ready: boolean; onConnect: () => void }) {
   return <div className="welcome">
     <span className="welcome-mark"><PrismGlyph size={37} /></span>
-    <h1>今天想探索什么？</h1>
-    <p>提一个问题，Prism 可以用解释、图表和可操作的组件来回答。</p>
-    <div className="welcome-grid">
-      {examples.slice(0, 4).map((example) => {
-        const Icon = panelIcons[example.icon];
-        return <button type="button" key={example.id} onClick={() => onSelect(EXAMPLE_PREFIX + example.id)}>
-          <span className="welcome-example-icon"><Icon size={18} /></span>
-          <span><strong>{example.title}</strong><small>{example.description}</small></span><ArrowRight size={15} className="welcome-arrow" />
-        </button>;
-      })}
-    </div>
+    {configured ? <>
+      <h1>今天想探索什么？</h1>
+      <p>直接提问，模型会根据回答需要生成图表和交互组件。</p>
+    </> : <>
+      <h1>接入模型，开始对话</h1>
+      <p>配置模型 API，或连接本地 Ollama。</p>
+      <button type="button" className="primary-button connect-button" disabled={!ready} onClick={onConnect}>
+        <KeyRound size={17} />配置模型 API
+      </button>
+    </>}
   </div>;
 }
 
@@ -149,8 +148,9 @@ export default function Workspace() {
   const ignoreScroll = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const isDemo = active.startsWith(EXAMPLE_PREFIX);
+  const isExample = active.startsWith(EXAMPLE_PREFIX);
   const profile = configuredProfile(preferences);
+  const modelConfigured = ready && Boolean(workspace.configured());
   const isStreaming = streaming?.chat === active;
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
@@ -188,7 +188,7 @@ export default function Workspace() {
 
   function chooseProvider(provider: ProviderId) {
     if (!ready) return;
-    if (workspace.configured(provider)) workspace.savePreferences({ ...preferences, provider });
+    if (preferences.profiles[provider] && workspace.configured(provider)) workspace.savePreferences({ ...preferences, provider });
     else setSettings(provider);
   }
 
@@ -233,7 +233,7 @@ export default function Workspace() {
           <span className="breadcrumb-current">{current?.title ?? "新对话"}</span>
         </div>
         <div className="topbar-actions">
-          <ModelPicker provider={preferences.provider} profile={profile} onSelect={chooseProvider}
+          <ModelPicker provider={preferences.provider} profile={profile} configured={modelConfigured} onSelect={chooseProvider}
             onConfigure={() => { if (ready) setSettings(preferences.provider); }} />
           <span className="topbar-divider" />
           <button type="button" className="export-button" onClick={exportChat} disabled={!current?.messages.length} title="导出对话" aria-label="导出对话">
@@ -248,19 +248,19 @@ export default function Workspace() {
             const element = event.currentTarget;
             const away = element.scrollHeight - element.scrollTop - element.clientHeight > 125;
             ignoreScroll.current = away;
-            setShowJump(away && !isDemo);
+            setShowJump(away && !isExample);
           }}>
           <div className={`conversation-inner ${current ? "" : "conversation-empty"}`}>
             {current ? <>
               <div className="conversation-heading">
-                {isDemo && <div className="conversation-kicker"><FlaskConical size={15} />交互式演示</div>}
+                {isExample && <div className="conversation-kicker"><FlaskConical size={15} />组件示例</div>}
                 <h1>{current.title}</h1>
               </div>
               <div className="messages">
                 {current.messages.map((message, index) => <MessageRow key={message.id} message={message} dark={dark} reduced={reduced}
                   streaming={streaming?.message === message.id} onRetry={!streaming && index === current.messages.length - 1 ? retry : undefined} />)}
               </div>
-            </> : <EmptyChat onSelect={select} />}
+            </> : <EmptyChat configured={modelConfigured} ready={ready} onConnect={() => setSettings(preferences.provider)} />}
           </div>
         </div>
         {showJump && <button type="button" className="jump-button" title="跳到最新消息" aria-label="跳到最新消息" onClick={() => {

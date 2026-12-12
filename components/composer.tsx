@@ -51,7 +51,7 @@ export function Composer({ busy, ready, onSend, onStop }: {
           })}
         </div>}
         <textarea ref={textInput} rows={1} aria-label="消息" maxLength={MAX_PROMPT_CHARS} value={draft}
-          placeholder="问个问题，或试试让 Prism 生成交互演示…" onChange={(event) => {
+          placeholder="输入你的消息…" onChange={(event) => {
             setDraft(event.currentTarget.value);
             event.currentTarget.style.height = "";
             event.currentTarget.style.height = `${Math.min(150, event.currentTarget.scrollHeight)}px`;

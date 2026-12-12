@@ -37,6 +37,17 @@ export const chatRequestSchema = z.strictObject({
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
 export type ErrorCode = "request" | "config" | "endpoint" | "auth" | "rate" | "upstream" | "interrupted" | "limit" | "blocked";
+export const chatErrorMessages: Record<ErrorCode, string> = {
+  request: "请求格式无效。",
+  config: "无法使用当前模型配置。请检查模型名称、Base URL 和文件支持。",
+  endpoint: "无法连接该 Base URL。云端模型需要公开的 HTTPS 地址，Ollama 可使用配置允许的本地地址。",
+  auth: "模型服务拒绝了凭据。请检查 API Key 和模型权限。",
+  rate: "模型服务已限流或额度不足，可以稍后重试。",
+  upstream: "模型服务暂时无法响应。你可以重试此消息。",
+  interrupted: "回复流中断，已收到的内容已保留。",
+  limit: "输入或输出超出长度限制，可缩短内容后重试。",
+  blocked: "模型服务因内容策略中止了回复。",
+};
 export type NoticeCode = "tool_fallback" | "attachment_fallback";
 export type StreamEvent =
   | { type: "delta"; text: string }

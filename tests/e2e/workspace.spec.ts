@@ -1,13 +1,50 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { providerBase } from "../fixtures/ollama";
 
 async function send(page: Page, content: string) {
   await page.getByRole("textbox", { name: "消息", exact: true }).fill(content);
   await page.getByRole("button", { name: "发送消息" }).click();
 }
-const examples = (page: Page) => page.getByRole("navigation", { name: "体验示例" });
+const examples = (page: Page) => page.getByRole("navigation", { name: "组件示例" });
+const settings = (page: Page) => page.getByRole("dialog", { name: "模型与偏好设置" });
+
+async function chooseTestModel(dialog: Locator) {
+  await dialog.getByRole("button", { name: "Ollama", exact: true }).click();
+  await dialog.getByLabel("Base URL").fill(providerBase);
+  await dialog.getByLabel("模型名称").fill("prism-test");
+}
+
+async function connectTestModel(page: Page) {
+  await page.getByRole("button", { name: "配置模型 API", exact: true }).click();
+  const dialog = settings(page);
+  await chooseTestModel(dialog);
+  await dialog.getByRole("button", { name: "保存设置" }).click();
+}
+
+test("a new workspace requires a provider and can test the connection before sending a preserved draft", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "接入模型，开始对话" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "助手回复" })).toHaveCount(0);
+
+  const question = "如果我把学习率提高，训练过程会怎样？";
+  await send(page, question);
+  const dialog = settings(page);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "测试连接" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("API Key");
+  await chooseTestModel(dialog);
+  await dialog.getByRole("button", { name: "测试连接" }).click();
+  await expect(dialog.getByRole("status")).toContainText("模型 API 连接成功");
+  await dialog.getByRole("button", { name: "保存设置" }).click();
+  await expect(page.getByRole("textbox", { name: "消息", exact: true })).toHaveValue(question);
+  await page.getByRole("button", { name: "发送消息" }).click();
+  await expect(page.getByRole("region", { name: "梯度下降模拟器" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "助手回复" })).toContainText("prism-test");
+});
 
 test("gradient descent has a live learning rate, trajectory and playback", async ({ page }) => {
   await page.goto("/");
+  await examples(page).getByRole("button", { name: "梯度下降", exact: true }).click();
   const panel = page.getByRole("region", { name: "梯度下降模拟器" });
   await expect(panel.getByRole("img", { name: "损失曲线与迭代轨迹" })).toBeVisible();
   const slider = panel.getByRole("slider", { name: "学习率 α" });
@@ -67,7 +104,7 @@ test("learning checklist updates linked progress and resets", async ({ page }) =
 
 test("ordinary text stays plain and conversations persist, rename and export", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "新建对话" }).click();
+  await connectTestModel(page);
   await send(page, "什么是过拟合？");
   await expect(page.getByRole("article", { name: "助手回复" })).toContainText("记住了训练题");
   await expect(page.locator(".ui-panel")).toHaveCount(0);
@@ -87,7 +124,7 @@ test("ordinary text stays plain and conversations persist, rename and export", a
 
 test("invalid UI preserves surrounding text and the app can continue", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "新建对话" }).click();
+  await connectTestModel(page);
   await send(page, "模拟非法输出");
   await expect(page.getByText("可阅读的前文保留在这里。")).toBeVisible();
   await expect(page.getByText("此组件的结构不完整或无效。")).toBeVisible();
@@ -98,7 +135,7 @@ test("invalid UI preserves surrounding text and the app can continue", async ({ 
 
 test("handles a failed request, retry and interrupted streamed content", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "新建对话" }).click();
+  await connectTestModel(page);
   await send(page, "模拟请求失败");
   const errors = page.getByRole("article", { name: "助手回复" }).getByRole("alert");
   await expect(errors).toContainText("暂时无法响应");
@@ -137,7 +174,7 @@ test("API keys are ephemeral and a text attachment can be retained and downloade
   await page.reload();
   await page.getByRole("button", { name: "模型与偏好设置" }).click();
   await expect(dialog.getByLabel("API Key", { exact: true })).toHaveValue("");
-  await dialog.getByRole("button", { name: "Prism Demo", exact: true }).click();
+  await chooseTestModel(dialog);
   await dialog.getByRole("button", { name: "保存设置" }).click();
   await page.getByRole("button", { name: "新建对话" }).click();
   await page.locator('input[type="file"]').setInputFiles({
@@ -153,7 +190,7 @@ test("API keys are ephemeral and a text attachment can be retained and downloade
 
 test("stopping a live response stores a recoverable turn", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "新建对话" }).click();
+  await connectTestModel(page);
   await send(page, "用交互式演示解释梯度下降");
   await page.getByRole("button", { name: "停止生成" }).click();
   await expect(page.getByText("已停止生成。")).toBeVisible();

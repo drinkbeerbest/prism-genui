@@ -3,23 +3,12 @@
 import { memo, useMemo, useState } from "react";
 import { AlertCircle, Check, Copy, FileText, ImageIcon, Layers3, RotateCcw } from "lucide-react";
 import { parseReply } from "@/lib/genui/parse";
-import type { ErrorCode, Message, NoticeCode } from "@/lib/chat/messages";
+import { chatErrorMessages, type Message, type NoticeCode } from "@/lib/chat/messages";
 import { downloadAttachment } from "@/lib/chat/files";
 import { PrismGlyph } from "./brand";
 import { Markdown } from "./markdown";
 import { UIErrorBoundary, UIHost, extensionSchemas } from "./ui-renderer";
 
-export const errors: Record<ErrorCode, string> = {
-  request: "请求格式无效。",
-  config: "无法使用当前模型配置。请检查模型名称、Base URL 和文件支持。",
-  endpoint: "无法连接该 Base URL。云端模型需要公开的 HTTPS 地址，Ollama 可使用配置允许的本地地址。",
-  auth: "模型服务拒绝了凭据。请检查 API Key 和模型权限。",
-  rate: "模型服务已限流或额度不足，可以稍后重试。",
-  upstream: "模型服务暂时无法响应。你可以重试此消息。",
-  interrupted: "回复流中断，已收到的内容已保留。",
-  limit: "输入或输出超出长度限制，可缩短内容后重试。",
-  blocked: "模型服务因内容策略中止了回复。",
-};
 const notices: Record<NoticeCode, string> = {
   tool_fallback: "当前模型已改用文本协议生成组件。",
   attachment_fallback: "当前模型未收到部分图片或 PDF。附件仍保存在浏览器。",
@@ -45,7 +34,7 @@ function AssistantReply({ message, streaming, dark, reduced }: { message: Messag
     {streaming && !message.content && <div className="thinking" role="status"><i /><i /><i /><span>正在思考</span></div>}
     {message.notices?.map((notice) => <p className="feedback-note" key={notice}>{notices[notice]}</p>)}
     {message.status === "stopped" && <p className="feedback-note">已停止生成。</p>}
-    {message.error && <p className="feedback-error" role="alert"><AlertCircle size={16} />{errors[message.error]}</p>}
+    {message.error && <p className="feedback-error" role="alert"><AlertCircle size={16} />{chatErrorMessages[message.error]}</p>}
   </>;
 }
 

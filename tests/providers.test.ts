@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { POST } from "@/app/api/chat/route";
-import { defaultProfile, type ModelConfig, type ProviderId } from "@/lib/chat/config";
+import { POST as probe } from "@/app/api/probe/route";
+import { defaultProfile, restorePreferences, type ModelConfig, type ProviderId } from "@/lib/chat/config";
 import { buildProviderRequest, createRedactor, providerDeltas, streamModel } from "@/lib/chat/adapters";
 import { canDelegateDNS, publicAddress, resolveBase, type Upstream } from "@/lib/chat/endpoints";
 import { buildRequest, type ChatRequest } from "@/lib/chat/messages";
@@ -77,8 +78,8 @@ describe("provider adapters using simulated upstream streams", () => {
     const input = request(config("openai", { transport: "tool", apiKey: "fake-key" }));
     const output = await collect(streamModel(input, upstream, AbortSignal.timeout(300)));
     expect(output).toEqual([{ type: "notice", code: "tool_fallback" }, { type: "delta", text: "Fallback" }, { type: "done" }]);
-    expect(JSON.parse(send.mock.calls[0][1].body).tools).toBeDefined();
-    expect(JSON.parse(send.mock.calls[1][1].body).tools).toBeUndefined();
+    expect(send.mock.calls[0][1].body).toContain('"tools":');
+    expect(send.mock.calls[1][1].body).not.toContain('"tools":');
   });
 
   test("preserves status codes for authentication and detects a missing end frame", async () => {
@@ -145,7 +146,7 @@ describe("request and transport boundaries", () => {
   });
 
   test("context windows retain the newest user turn and exclude older attachment bytes", () => {
-    const wire = buildRequest(config("demo"), [
+    const wire = buildRequest(config("ollama"), [
       { id: "1", role: "user", content: "old", attachments: [{ kind: "text", name: "old.txt", text: "private" }] },
       { id: "2", role: "assistant", content: "ok" },
       { id: "3", role: "user", content: "new", attachments: [{ kind: "text", name: "new.txt", text: "recent" }] },
@@ -154,14 +155,35 @@ describe("request and transport boundaries", () => {
     expect(wire.messages.at(-1)?.attachments?.[0].name).toBe("new.txt");
   });
 
-  test("the route streams demo responses and rejects cross-site and oversized requests", async () => {
-    const input = JSON.stringify(request(config("demo")));
+  test("the production route rejects demo, cross-site, and oversized requests", async () => {
+    const model = { ...config("ollama"), provider: "demo" };
+    const input = JSON.stringify({ config: model, messages: [{ role: "user", content: "hello" }] });
     const send = (extras: Record<string, string> = {}) => POST(new Request("http://127.0.0.1/api/chat", {
       method: "POST", headers: { "Content-Type": "application/json", ...extras }, body: input,
     }));
     const result = await send();
-    expect((await collect(readClientEvents(result))).at(-1)).toEqual({ type: "done" });
+    expect(result.status).toBe(400);
+    expect((await collect(readClientEvents(result))).at(-1)).toEqual({ type: "error", code: "config" });
     expect((await send({ "sec-fetch-site": "cross-site" })).status).toBe(400);
     expect((await send({ "content-length": "8000001" })).status).toBe(413);
+  });
+
+  test("switches legacy demo workspaces to a saved API provider while retaining preferences", () => {
+    const profile = defaultProfile("ollama");
+    expect(restorePreferences({
+      provider: "demo",
+      profiles: { demo: { model: "Prism Demo", baseUrl: "", transport: "text", images: false }, ollama: profile },
+      context: 16,
+      theme: "dark",
+    })).toEqual({ provider: "ollama", profiles: { ollama: profile }, context: 16, theme: "dark" });
+  });
+
+  test("the read-only probe rejects oversized bodies even without a content length", async () => {
+    const response = await probe(new Request("http://127.0.0.1/api/probe", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: " ".repeat(64_001),
+    }));
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ ok: false, code: "limit" });
   });
 });

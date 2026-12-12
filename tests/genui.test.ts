@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { demoReply, exampleReply, examples } from "@/lib/chat/demo";
+import { exampleReply, examples } from "@/lib/chat/examples";
 import { fenceDocument, parseReply } from "@/lib/genui/parse";
 import { changeState, createRuntime } from "@/lib/genui/runtime";
 import { safeHttps } from "@/lib/genui/resources";
 import { validateDocument, type UIDocument } from "@/lib/genui/schema";
+import { invalidReply, plainReply } from "./fixtures/replies";
 
 function exampleDocument(id: (typeof examples)[number]["id"]): UIDocument {
   const segment = parseReply(exampleReply(id)).find((item) => item.kind === "ui");
@@ -17,12 +18,12 @@ describe("declarative replies", () => {
   });
 
   test("plain concepts remain Markdown", () => {
-    const segments = parseReply(demoReply("什么是过拟合？"));
+    const segments = parseReply(plainReply);
     expect(segments).toEqual([{ kind: "markdown", text: expect.stringContaining("训练数据") }]);
   });
 
   test("recovers beside a malformed block and after a missing closing fence", () => {
-    expect(parseReply(demoReply("模拟非法输出")).map((segment) => segment.kind)).toEqual(["markdown", "error", "markdown"]);
+    expect(parseReply(invalidReply).map((segment) => segment.kind)).toEqual(["markdown", "error", "markdown"]);
     const truncated = fenceDocument({ version: "1.0", root: { type: "text", content: "OK" } }).split("\n```\n")[0];
     expect(parseReply(truncated, true)).toEqual([{ kind: "pending" }]);
     expect(parseReply(truncated)[0].kind).toBe("ui");

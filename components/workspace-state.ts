@@ -4,19 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import {
   configuredProfile, defaultPreferences, modelConfigSchema, type ModelConfig, type Preferences, type Profile, type ProviderId,
 } from "@/lib/chat/config";
-import { exampleReply, examples, type Example } from "@/lib/chat/demo";
+import { exampleReply, examples, type Example } from "@/lib/chat/examples";
 import { buildRequest, ChatError, type Attachment, type Conversation, type Message } from "@/lib/chat/messages";
 import { readClientEvents } from "@/lib/chat/streams";
 import { deleteConversation, loadActive, loadWorkspace, putActive, putConversation, putPreferences } from "@/lib/chat/storage";
 
 export const EXAMPLE_PREFIX = "example:";
 export const NEW_CHAT = "new";
-export const initialId = EXAMPLE_PREFIX + examples[0].id;
 
 export function exampleConversation(example: Example): Conversation {
   return { id: EXAMPLE_PREFIX + example.id, title: example.title, updatedAt: 0, messages: [
     { id: example.id + "-prompt", role: "user", content: example.prompt },
-    { id: example.id + "-reply", role: "assistant", content: exampleReply(example.id), model: "Prism Demo", status: "complete" },
+    { id: example.id + "-reply", role: "assistant", content: exampleReply(example.id), model: "内置示例", status: "complete" },
   ] };
 }
 
@@ -24,14 +23,14 @@ function newId() {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, "0")).join("");
 }
 
-const demoConversations = examples.map(exampleConversation);
+const exampleConversations = examples.map(exampleConversation);
 const sortChats = (conversations: Conversation[]) => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt);
 
 export function useWorkspace() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
   const [keys, setKeys] = useState<Partial<Record<ProviderId, string>>>({});
-  const [active, setActive] = useState(initialId);
+  const [active, setActive] = useState(NEW_CHAT);
   const [ready, setReady] = useState(false);
   const [storageProblem, setStorageProblem] = useState(false);
   const [streaming, setStreaming] = useState<{ chat: string; message: string } | null>(null);
@@ -47,7 +46,7 @@ export function useWorkspace() {
       setConversations(sortChats(conversations));
       setPreferences(preferences);
       const stored = loadActive();
-      if (stored && (stored === NEW_CHAT || demoConversations.some((chat) => chat.id === stored) || chats.current.has(stored))) {
+      if (stored && (stored === NEW_CHAT || exampleConversations.some((chat) => chat.id === stored) || chats.current.has(stored))) {
         setActive(stored);
       }
     }).catch(() => { if (!ignore) setStorageProblem(true); })
@@ -135,13 +134,13 @@ export function useWorkspace() {
   function send(content: string, attachments: Attachment[], config: ModelConfig) {
     if (inFlight.current || !ready || (!content.trim() && !attachments.length)) return false;
     const current = chats.current.get(active);
-    const demo = demoConversations.find((chat) => chat.id === active);
+    const example = exampleConversations.find((chat) => chat.id === active);
     const userMessage: Message = { role: "user", id: newId(), content: content.trim(), ...(attachments.length ? { attachments } : {}) };
     const title = content.trim().replace(/\s+/g, " ").slice(0, 45) || attachments[0]?.name || "新对话";
     const chat: Conversation = {
       id: current?.id ?? newId(),
-      title: current?.title ?? demo?.title ?? title,
-      messages: [...(current?.messages ?? demo?.messages ?? []), userMessage],
+      title: current?.title ?? example?.title ?? title,
+      messages: [...(current?.messages ?? example?.messages ?? []), userMessage],
       updatedAt: Date.now(),
     };
     if (active !== chat.id) select(chat.id);
@@ -170,7 +169,7 @@ export function useWorkspace() {
     if (active === id) select(NEW_CHAT);
   }
 
-  const current = conversations.find((chat) => chat.id === active) ?? demoConversations.find((chat) => chat.id === active);
+  const current = conversations.find((chat) => chat.id === active) ?? exampleConversations.find((chat) => chat.id === active);
   return {
     current, conversations, active, ready, storageProblem, preferences, keys, streaming,
     select, saveSettings, savePreferences, configured, send, retry, rename, remove,

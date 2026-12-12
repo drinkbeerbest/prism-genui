@@ -1,5 +1,5 @@
 import { openDB } from "idb";
-import { defaultPreferences, preferencesSchema, type Preferences } from "./config";
+import { restorePreferences, type Preferences } from "./config";
 import type { Conversation } from "./messages";
 
 let database: ReturnType<typeof connect> | undefined;
@@ -19,8 +19,7 @@ export async function loadWorkspace(): Promise<{ conversations: Conversation[]; 
     storage.getAll("conversations") as Promise<Conversation[]>,
     storage.get("preferences", "workspace"),
   ]);
-  const parsed = preferencesSchema.safeParse(stored);
-  return { conversations, preferences: parsed.success ? parsed.data : defaultPreferences };
+  return { conversations, preferences: restorePreferences(stored) };
 }
 
 export async function putConversation(conversation: Conversation) {
